@@ -6,11 +6,11 @@ Official **Ed25519-signed offline release bundles** for air-gapped and isolated 
 
 Download the latest signed bundles from **[Releases](https://github.com/MailRetain/offline/releases/latest)**:
 
-- `mailretain-<version>-offline.tar.gz` — `linux/amd64` (`x86_64`) offline container image + signed `release.json` + `inventory.json`
-- `mailretain-<version>-offline-arm64.tar.gz` — `linux/arm64` offline container image + signed `release.json` + `inventory.json`
+- `mailretain-<version>-offline.tar.gz` — `linux/amd64` (`x86_64`) signed MailRetain `archive` image + `release.json` + `inventory.json` (~7 MB)
+- `mailretain-<version>-offline-arm64.tar.gz` — `linux/arm64` signed MailRetain `archive` image + `release.json` + `inventory.json` (~7 MB)
 - `mailretain-deploy.tar.gz` — Customer deployment scripts (`compose.yaml`, `upgrade.sh`, `release-public.pem`, etc.)
 
-## Offline Signed Upgrade (Air-Gapped)
+## Offline Signed Upgrade (Existing Installation)
 
 1. Transfer the matching archive for your server architecture to your isolated MailRetain host.
 2. Extract it into an empty directory:
@@ -25,6 +25,54 @@ Download the latest signed bundles from **[Releases](https://github.com/MailReta
    ```
 
 `upgrade.sh` verifies the Ed25519 signature of `release.json`, the SHA-256 digests of `image.tar` and `inventory.json`, and database schema compatibility before creating a pre-upgrade backup and loading the image locally.
+
+## Fresh Installation on an Air-Gapped Server
+
+To keep offline bundles small (~7 MB), `mailretain-<version>-offline.tar.gz` contains only the signed MailRetain `archive` image. For a **brand-new** installation without internet access, export the digest-pinned infrastructure images (`postgres` and `opensearch`, plus optional `tika`) once from an internet-connected staging machine:
+
+1. **On a staging machine with internet access:**
+   ```bash
+   # Use linux/arm64 instead of linux/amd64 on ARM servers
+   docker pull --platform linux/amd64 \
+     postgres:16-alpine@sha256:a0aa83bb6b608d6d3471e79745b6be0fd25f09d1ae6a2ad87bb4b0074816ffbf \
+     opensearchproject/opensearch:2.19.3@sha256:e96cc6ae1500a073d973c0906f30f7cf4d9c461f32f855f9242a2da933660cdd
+
+   docker save \
+     postgres:16-alpine@sha256:a0aa83bb6b608d6d3471e79745b6be0fd25f09d1ae6a2ad87bb4b0074816ffbf \
+     opensearchproject/opensearch:2.19.3@sha256:e96cc6ae1500a073d973c0906f30f7cf4d9c461f32f855f9242a2da933660cdd \
+     -o mailretain-deps.tar
+   ```
+   *(Optional — for PDF/DOCX attachment indexing via `tika.yaml`, also pull and save `apache/tika:3.2.3.0@sha256:c0154cb95587cde64be74f35ada1a2bd7892219f3f0ac3c9dc6cab34046b3573`.)*
+
+2. **On the air-gapped server** (after transferring `mailretain-deploy.tar.gz`, `mailretain-<version>-offline.tar.gz`, and `mailretain-deps.tar`):
+   ```bash
+   sudo mkdir -p /opt/mailretain
+   sudo tar -xzf mailretain-deploy.tar.gz --strip-components=1 -C /opt/mailretain
+   mkdir -p /tmp/mailretain-offline
+   tar -xzf mailretain-v1.x.x-offline.tar.gz -C /tmp/mailretain-offline
+
+   docker load -i mailretain-deps.tar
+   docker load -i /tmp/mailretain-offline/image.tar
+   sudo sysctl -w vm.max_map_count=262144
+
+   cd /opt/mailretain
+   cat > .env <<EOF
+   POSTGRES_PASSWORD=$(openssl rand -hex 32)
+   ARCHIVE_KEK=$(openssl rand -hex 32)
+   INSTALLATION_SEED=$(openssl rand -hex 32)
+   EVIDENCE_SEED=$(openssl rand -hex 32)
+   ARCHIVE_VERSION=v1.x.x
+   ARCHIVE_PORT=8080
+   ARCHIVE_TLS_PORT=8443
+   ARCHIVE_BIND=0.0.0.0
+   EOF
+   chmod 600 .env
+
+   docker compose up -d --no-build --pull never
+   docker compose exec -T archive /archive bootstrap-code
+   ```
+
+Back up `ARCHIVE_KEK` from `.env` outside the server. All future upgrades only need the small `mailretain-<version>-offline.tar.gz` bundle with `./upgrade.sh`.
 
 ## Links
 
