@@ -2,13 +2,26 @@
 
 Official **Ed25519-signed offline release bundles** for air-gapped and isolated [MailRetain](https://mailretain.com) deployments.
 
+**Current Release:** `v1.1.3` · [Release Policy & Support](https://docs.mailretain.com/administration/release-policy/) · [Upgrades & Rollback](https://docs.mailretain.com/administration/upgrades-and-rollback/) · [Known Issues](https://docs.mailretain.com/troubleshooting/known-issues/)
+
 ## Downloads
 
 Download the latest signed bundles from **[Releases](https://github.com/MailRetain/offline/releases/latest)**:
 
-- `mailretain-<version>-offline.tar.gz` — `linux/amd64` (`x86_64`) signed MailRetain `archive` image + `release.json` + `inventory.json` (~7 MB)
-- `mailretain-<version>-offline-arm64.tar.gz` — `linux/arm64` signed MailRetain `archive` image + `release.json` + `inventory.json` (~7 MB)
-- `mailretain-deploy.tar.gz` — Customer deployment scripts (`compose.yaml`, `upgrade.sh`, `release-public.pem`, etc.)
+- `mailretain-<version>-offline.tar.gz` — `linux/amd64` (`x86_64`) signed MailRetain `archive` image + `release.json` + `inventory.json` (~10 MB)
+- `mailretain-<version>-offline-arm64.tar.gz` — `linux/arm64` signed MailRetain `archive` image + `release.json` + `inventory.json` (~9.5 MB)
+- `mailretain-deploy.tar.gz` — Customer deployment scripts (`compose.yaml`, `upgrade.sh`, overlays, and `release-public.pem`)
+
+> **Earlier builds:** Pre-consolidation rollout builds (`v1.0.1`–`v1.1.2`, published 17–22 December 2026) are superseded by `v1.1.3` and are no longer offered for download. Historical SHA-256 checksums are available on request via `info@mailretain.com`.
+
+## Verify Checksums Before Transfer
+
+Before moving files to an air-gapped network, verify the SHA-256 checksums published on the release page:
+
+```bash
+# Save the checksum block from the release page to SHA256SUMS, then verify:
+sha256sum -c --ignore-missing SHA256SUMS
+```
 
 ## Offline Signed Upgrade (Existing Installation)
 
@@ -21,6 +34,9 @@ Download the latest signed bundles from **[Releases](https://github.com/MailReta
 3. Run `upgrade.sh` with the trusted Ed25519 public key (`release-public.pem`):
    ```bash
    cd /opt/mailretain
+   # If you use Compose overlays (e.g. journal.yaml, tls.yaml, tika.yaml, imaps.yaml),
+   # set COMPOSE_FILE in .env or export it before running upgrade.sh:
+   # export COMPOSE_FILE=compose.yaml:tls.yaml:journal.yaml
    ./upgrade.sh /tmp/mailretain-upgrade "$PWD/release-public.pem"
    ```
 
@@ -28,7 +44,7 @@ Download the latest signed bundles from **[Releases](https://github.com/MailReta
 
 ## Fresh Installation on an Air-Gapped Server
 
-To keep offline bundles small (~7 MB), `mailretain-<version>-offline.tar.gz` contains only the signed MailRetain `archive` image. For a **brand-new** installation without internet access, export the digest-pinned infrastructure images (`postgres` and `opensearch`, plus optional `tika`) once from an internet-connected staging machine:
+To keep offline bundles small (~10 MB), `mailretain-<version>-offline.tar.gz` contains only the signed MailRetain `archive` image. For a **brand-new** installation without internet access, export the digest-pinned infrastructure images (`postgres` and `opensearch`, plus optional `tika`) once from an internet-connected staging machine:
 
 1. **On a staging machine with internet access:**
    ```bash
@@ -49,7 +65,7 @@ To keep offline bundles small (~7 MB), `mailretain-<version>-offline.tar.gz` con
    sudo mkdir -p /opt/mailretain
    sudo tar -xzf mailretain-deploy.tar.gz --strip-components=1 -C /opt/mailretain
    mkdir -p /tmp/mailretain-offline
-   tar -xzf mailretain-v1.x.x-offline.tar.gz -C /tmp/mailretain-offline
+   tar -xzf mailretain-v1.1.3-offline.tar.gz -C /tmp/mailretain-offline
 
    docker load -i mailretain-deps.tar
    docker load -i /tmp/mailretain-offline/image.tar
@@ -61,7 +77,7 @@ To keep offline bundles small (~7 MB), `mailretain-<version>-offline.tar.gz` con
    ARCHIVE_KEK=$(openssl rand -hex 32)
    INSTALLATION_SEED=$(openssl rand -hex 32)
    EVIDENCE_SEED=$(openssl rand -hex 32)
-   ARCHIVE_VERSION=v1.x.x
+   ARCHIVE_VERSION=v1.1.3
    ARCHIVE_PORT=8080
    ARCHIVE_TLS_PORT=8443
    ARCHIVE_BIND=0.0.0.0
@@ -78,3 +94,5 @@ Back up `ARCHIVE_KEK` from `.env` outside the server. All future upgrades only n
 
 - Website: https://mailretain.com
 - Documentation: https://docs.mailretain.com/administration/upgrades-and-rollback/
+- Release Policy & Support: https://docs.mailretain.com/administration/release-policy/
+- Known Issues: https://docs.mailretain.com/troubleshooting/known-issues/
